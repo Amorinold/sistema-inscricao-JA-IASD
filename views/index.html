@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Inscrição de clubes da IASD</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+    <style>
+        .camera-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto 1rem;
+            border: 2px dashed #ddd;
+            border-radius: 8px;
+            padding: 10px;
+            background-color: #f8f9fa;
+        }
+        #video, #videoBIFrente, #videoBIVerso {
+            width: 100%;
+            border-radius: 6px;
+            background-color: #000;
+        }
+        .capture-btn {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        .preview-image {
+            max-width: 100%;
+            border-radius: 6px;
+            display: none;
+            margin-top: 10px;
+        }
+        .section-card {
+            margin-bottom: 2rem;
+            border: none;
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+        }
+        .required-field::after {
+            content: " *";
+            color: red;
+        }
+        .bi-step {
+            font-size: 1.5rem;
+            margin-right: 10px;
+        }
+        .step-complete { color: #28a745; }
+        .step-active { color: #007bff; }
+        .categoria-card {
+            border-left: 4px solid !important;
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <!-- ========== HEADER ========== -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="bi bi-person-badge"></i> Sistema de Inscrição - Clubes IASD
+            </a>
+            <div class="navbar-nav ms-auto">
+                <span class="navbar-text me-3">
+                    <i class="bi bi-person-circle"></i> Admin: <span id="adminName"><%= user.username %></span>
+                </span>
+                <a href="/admin/logout" class="btn btn-outline-light btn-sm">
+                    <i class="bi bi-box-arrow-right"></i> Sair
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ========== CONTEÚDO PRINCIPAL ========== -->
+    <div class="container py-4">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+
+                <!-- ========== INDICADOR DE PASSOS ========== -->
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-around text-center">
+                            <div class="step-item">
+                                <i class="bi bi-1-circle bi-step step-active"></i>
+                                <div>Dados Pessoais</div>
+                            </div>
+                            <div class="step-item">
+                                <i class="bi bi-2-circle bi-step"></i>
+                                <div>Foto da Pessoa</div>
+                            </div>
+                            <div class="step-item">
+                                <i class="bi bi-3-circle bi-step"></i>
+                                <div>BI - Frente</div>
+                            </div>
+                            <div class="step-item">
+                                <i class="bi bi-4-circle bi-step"></i>
+                                <div>BI - Verso</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ========== FORMULÁRIO DE INSCRIÇÃO ========== -->
+                <div class="card section-card">
+                    <div class="card-header bg-primary text-white">
+                        <h3 class="mb-0"><i class="bi bi-person-plus"></i> Nova Inscrição</h3>
+                    </div>
+                    <div class="card-body">
+                        <form id="inscricaoForm">
+                            <input type="hidden" id="adminId" name="adminId" value="<%= user._id %>">
+
+                            <!-- PASSO 1: DADOS PESSOAIS -->
+                            <div id="step1" class="step-content">
+                                <h4 class="mb-3"><i class="bi bi-person-lines-fill"></i> Dados Pessoais</h4>
+
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label class="form-label required-field">Nome Completo</label>
+                                            <input type="text" class="form-control" name="nome" required
+                                                   placeholder="Digite o nome completo">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label class="form-label required-field">Telefone</label>
+                                            <input type="tel" class="form-control" name="telefone" required
+                                                   placeholder="Ex: 912345678">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label required-field">Data de Nascimento</label>
+                                    <input type="date" class="form-control" name="dataNascimento" required>
+                                </div>
+
+                                <!-- CATEGORIA AUTOMÁTICA -->
+                                <div class="row">
+                                    <div class="col-12">
+                                        <div class="mb-3">
+                                            <label class="form-label">Categoria Automática</label>
+                                            <div id="categoriaDisplay" class="alert alert-info" style="display: none;">
+                                                <div class="d-flex align-items-center">
+                                                    <i id="categoriaIcone" class="bi bi-person me-2 fs-4"></i>
+                                                    <div>
+                                                        <strong id="categoriaNome">Categoria</strong>
+                                                        <div class="small" id="categoriaInfo">Faixa etária: </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div id="categoriaForaFaixa" class="alert alert-warning" style="display: none;">
+                                                <i class="bi bi-exclamation-triangle"></i>
+                                                <strong>Idade fora da faixa permitida</strong>
+                                                <div class="small">As categorias são para idades entre 4 e 22 anos</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- INFORMAÇÕES DAS CATEGORIAS -->
+                                <div class="card mt-4">
+                                    <div class="card-header bg-light">
+                                        <h6 class="mb-0"><i class="bi bi-info-circle"></i> Categorias por Idade</h6>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="row">
+                                            <!-- Aventureiros -->
+                                            <div class="col-md-4 mb-3">
+                                                <div class="card h-100 border-0 shadow-sm categoria-card" style="border-left-color: #FF6B35 !important;">
+                                                    <div class="card-body text-center p-3">
+                                                        <div class="mb-3">
+                                                            <img src="/img/logos/aventureiros.jpeg" alt="Aventureiros" class="img-fluid" style="max-height: 80px;">
+                                                        </div>
+                                                        <h5 class="card-title text-primary">Aventureiros</h5>
+                                                        <div class="badge bg-primary bg-opacity-10 text-primary mb-2">4 aos 9 anos</div>
+                                                        <p class="card-text small text-muted">Programa para crianças cheias de energia</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <!-- Desbravadores -->
+                                            <div class="col-md-4 mb-3">
+                                                <div class="card h-100 border-0 shadow-sm categoria-card" style="border-left-color: #2E8B57 !important;">
+                                                    <div class="card-body text-center p-3">
+                                                        <div class="mb-3">
+                                                            <img src="/img/logos/desbravadores.png" alt="Desbravadores" class="img-fluid" style="max-height: 80px;">
+                                                        </div>
+                                                        <h5 class="card-title text-success">Desbravadores</h5>
+                                                        <div class="badge bg-success bg-opacity-10 text-success mb-2">10 aos 15 anos</div>
+                                                        <p class="card-text small text-muted">Jovens exploradores em busca de aventuras</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <!-- Embaixadores -->
+                                            <div class="col-md-4 mb-3">
+                                                <div class="card h-100 border-0 shadow-sm categoria-card" style="border-left-color: #4169E1 !important;">
+                                                    <div class="card-body text-center p-3">
+                                                        <div class="mb-3">
+                                                            <img src="/img/logos/embaixadores.jpeg" alt="Embaixadores" class="img-fluid" style="max-height: 80px;">
+                                                        </div>
+                                                        <h5 class="card-title text-info">Embaixadores</h5>
+                                                        <div class="badge bg-info bg-opacity-10 text-info mb-2">16 aos 22 anos</div>
+                                                        <p class="card-text small text-muted">Líderes jovens preparados para fazer a diferença</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex justify-content-between mt-4">
+                                    <button type="button" class="btn btn-secondary" disabled>Voltar</button>
+                                    <button type="button" class="btn btn-primary" onclick="nextStep(1)">Próximo <i class="bi bi-arrow-right"></i></button>
+                                </div>
+                            </div>
+
+                            <!-- PASSO 2: FOTO DA PESSOA -->
+                            <div id="step2" class="step-content" style="display: none;">
+                                <h4 class="mb-3"><i class="bi bi-camera-fill"></i> Foto da Pessoa</h4>
+
+                                <div class="camera-container">
+                                    <video id="videoPessoa" autoplay playsinline></video>
+                                    <button type="button" id="captureBtnPessoa" class="btn btn-primary capture-btn">
+                                        <i class="bi bi-camera"></i> Capturar Foto
+                                    </button>
+                                </div>
+                                <canvas id="canvasPessoa" style="display: none;"></canvas>
+                                <img id="fotoPessoaPreview" class="preview-image" alt="Preview da foto">
+
+                                <div class="d-flex justify-content-between mt-3">
+                                    <button type="button" class="btn btn-secondary" onclick="prevStep(2)"><i class="bi bi-arrow-left"></i> Voltar</button>
+                                    <button type="button" class="btn btn-primary" onclick="nextStep(2)">Próximo <i class="bi bi-arrow-right"></i></button>
+                                </div>
+                            </div>
+
+                            <!-- PASSO 3: BI - FRENTE -->
+                            <div id="step3" class="step-content" style="display: none;">
+                                <h4 class="mb-3"><i class="bi bi-card-image"></i> Bilhete de Identidade - Frente</h4>
+                                <p class="text-muted">Posicione o BI na horizontal e certifique-se que todos os dados estão visíveis</p>
+
+                                <div class="camera-container">
+                                    <video id="videoBIFrente" autoplay playsinline></video>
+                                    <button type="button" id="captureBtnBIFrente" class="btn btn-primary capture-btn">
+                                        <i class="bi bi-camera"></i> Capturar Frente
+                                    </button>
+                                </div>
+                                <canvas id="canvasBIFrente" style="display: none;"></canvas>
+                                <img id="fotoBIFrentePreview" class="preview-image" alt="Preview da frente do BI">
+
+                                <div class="d-flex justify-content-between mt-3">
+                                    <button type="button" class="btn btn-secondary" onclick="prevStep(3)"><i class="bi bi-arrow-left"></i> Voltar</button>
+                                    <button type="button" class="btn btn-primary" onclick="nextStep(3)">Próximo <i class="bi bi-arrow-right"></i></button>
+                                </div>
+                            </div>
+
+                            <!-- PASSO 4: BI - VERSO -->
+                            <div id="step4" class="step-content" style="display: none;">
+                                <h4 class="mb-3"><i class="bi bi-card-image"></i> Bilhete de Identidade - Verso</h4>
+                                <p class="text-muted">Agora capture a parte de trás do documento</p>
+
+                                <div class="camera-container">
+                                    <video id="videoBIVerso" autoplay playsinline></video>
+                                    <button type="button" id="captureBtnBIVerso" class="btn btn-primary capture-btn">
+                                        <i class="bi bi-camera"></i> Capturar Verso
+                                    </button>
+                                </div>
+                                <canvas id="canvasBIVerso" style="display: none;"></canvas>
+                                <img id="fotoBIVersoPreview" class="preview-image" alt="Preview do verso do BI">
+
+                                <div class="d-flex justify-content-between mt-3">
+                                    <button type="button" class="btn btn-secondary" onclick="prevStep(4)"><i class="bi bi-arrow-left"></i> Voltar</button>
+                                    <button type="submit" class="btn btn-success"><i class="bi bi-check-circle"></i> Finalizar Inscrição</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- ========== RESULTADOS E ALERTAS ========== -->
+                <div id="resultadosOCR" class="card mt-4" style="display: none;">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="mb-0"><i class="bi bi-card-text"></i> Dados Extraídos do BI</h5>
+                    </div>
+                    <div class="card-body" id="dadosExtraidos"></div>
+                </div>
+
+                <div id="successAlert" class="alert alert-success d-none mt-3" role="alert">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <span id="successMessage">Inscrição realizada com sucesso!</span>
+                </div>
+
+                <div id="errorAlert" class="alert alert-danger d-none mt-3" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <span id="errorMessage">Erro ao processar inscrição.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- ========== JAVASCRIPT ORGANIZADO ========== -->
+    <script>
+        // ========== VARIÁVEIS GLOBAIS ==========
+        let currentStep = 1;
+        let streams = {};
+        let fotoPessoaData = null;
+        let fotoBIFrenteData = null;
+        let fotoBIVersoData = null;
+
+        // ========== CONTROLE DE PASSOS ==========
+        function nextStep(step) {
+            document.getElementById(`step${step}`).style.display = 'none';
+            currentStep = step + 1;
+            document.getElementById(`step${currentStep}`).style.display = 'block';
+            updateStepIndicator();
+            initializeCamera(currentStep);
+        }
+
+        function prevStep(step) {
+            document.getElementById(`step${step}`).style.display = 'none';
+            currentStep = step - 1;
+            document.getElementById(`step${currentStep}`).style.display = 'block';
+            updateStepIndicator();
+            initializeCamera(currentStep);
+        }
+
+        function updateStepIndicator() {
+            document.querySelectorAll('.bi-step').forEach((icon, index) => {
+                const stepNumber = index + 1;
+                icon.className = `bi bi-${stepNumber}-circle bi-step ${
+                    stepNumber < currentStep ? 'step-complete' :
+                    stepNumber === currentStep ? 'step-active' : ''
+                }`;
+            });
+        }
+
+        // ========== CONTROLE DE CÂMERAS ==========
+        async function initializeCamera(step) {
+            // Parar streams anteriores
+            Object.values(streams).forEach(stream => {
+                stream?.getTracks().forEach(track => track.stop());
+            });
+
+            let videoElement, facingMode;
+
+            switch(step) {
+                case 2: // Foto da pessoa
+                    videoElement = 'videoPessoa';
+                    facingMode = 'user';
+                    break;
+                case 3: case 4: // BI Frente/Verso
+                    videoElement = step === 3 ? 'videoBIFrente' : 'videoBIVerso';
+                    facingMode = 'environment';
+                    break;
+                default:
+                    return;
+            }
+
+            try {
+                streams[videoElement] = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
+                        facingMode: facingMode
+                    }
+                });
+                document.getElementById(videoElement).srcObject = streams[videoElement];
+            } catch (error) {
+                console.error('Erro ao acessar câmera:', error);
+                alert('Erro ao acessar a câmera: ' + error.message);
+            }
+        }
+
+        // ========== CAPTURA DE FOTOS ==========
+        function setupCaptureButtons() {
+            document.getElementById('captureBtnPessoa').addEventListener('click', () => {
+                capturePhoto('videoPessoa', 'canvasPessoa', 'fotoPessoaPreview', 'fotoPessoaData');
+            });
+
+            document.getElementById('captureBtnBIFrente').addEventListener('click', () => {
+                capturePhoto('videoBIFrente', 'canvasBIFrente', 'fotoBIFrentePreview', 'fotoBIFrenteData');
+            });
+
+            document.getElementById('captureBtnBIVerso').addEventListener('click', () => {
+                capturePhoto('videoBIVerso', 'canvasBIVerso', 'fotoBIVersoPreview', 'fotoBIVersoData');
+            });
+        }
+
+        function capturePhoto(videoId, canvasId, previewId, dataVariable) {
+            const video = document.getElementById(videoId);
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            const preview = document.getElementById(previewId);
+            preview.src = canvas.toDataURL('image/jpeg');
+            preview.style.display = 'block';
+
+            // Parar a câmera
+            if (streams[videoId]) {
+                streams[videoId].getTracks().forEach(track => track.stop());
+            }
+            video.style.display = 'none';
+            document.getElementById(`captureBtn${videoId.replace('video', '')}`).style.display = 'none';
+
+            // Salvar dados
+            if (dataVariable === 'fotoPessoaData') fotoPessoaData = canvas.toDataURL('image/jpeg');
+            if (dataVariable === 'fotoBIFrenteData') fotoBIFrenteData = canvas.toDataURL('image/jpeg');
+            if (dataVariable === 'fotoBIVersoData') fotoBIVersoData = canvas.toDataURL('image/jpeg');
+        }
+
+        // ========== CATEGORIA AUTOMÁTICA ==========
+        function setupCategoriaListener() {
+            document.querySelector('input[name="dataNascimento"]').addEventListener('change', calcularCategoria);
+        }
+
+        function calcularCategoria() {
+            const dataNascimento = document.querySelector('input[name="dataNascimento"]').value;
+
+            if (!dataNascimento) {
+                document.getElementById('categoriaDisplay').style.display = 'none';
+                document.getElementById('categoriaForaFaixa').style.display = 'none';
+                return;
+            }
+
+            const { idade, categoria } = calcularIdadeECategoria(dataNascimento);
+
+            if (categoria === 'Fora da faixa etária') {
+                document.getElementById('categoriaDisplay').style.display = 'none';
+                document.getElementById('categoriaForaFaixa').style.display = 'block';
+                return;
+            }
+
+            const infoCategoria = getInfoCategoria(categoria);
+
+            document.getElementById('categoriaNome').textContent = categoria;
+            document.getElementById('categoriaInfo').textContent = `Faixa etária: ${infoCategoria.faixaEtaria} | Idade: ${idade} anos`;
+            document.getElementById('categoriaIcone').className = `bi ${infoCategoria.icone} me-2 fs-4 text-${infoCategoria.cor}`;
+            document.getElementById('categoriaDisplay').className = `alert alert-${infoCategoria.cor}`;
+            document.getElementById('categoriaDisplay').style.display = 'block';
+            document.getElementById('categoriaForaFaixa').style.display = 'none';
+        }
+
+        function calcularIdadeECategoria(dataNascimento) {
+            const hoje = new Date();
+            const nascimento = new Date(dataNascimento);
+
+            let idade = hoje.getFullYear() - nascimento.getFullYear();
+            const mesAtual = hoje.getMonth();
+            const diaAtual = hoje.getDate();
+            const mesNascimento = nascimento.getMonth();
+            const diaNascimento = nascimento.getDate();
+
+            if (mesAtual < mesNascimento || (mesAtual === mesNascimento && diaAtual < diaNascimento)) {
+                idade--;
+            }
+
+            let categoria;
+            if (idade >= 4 && idade <= 9) {
+                categoria = 'Aventureiros';
+            } else if (idade >= 10 && idade <= 15) {
+                categoria = 'Desbravadores';
+            } else if (idade >= 16 && idade <= 22) {
+                categoria = 'Embaixadores';
+            } else {
+                categoria = 'Fora da faixa etária';
+            }
+
+            return { idade, categoria };
+        }
+
+        function getInfoCategoria(categoria) {
+            const infoCategorias = {
+                'Aventureiros': {
+                    faixaEtaria: '4 aos 9 anos',
+                    cor: 'primary',
+                    icone: 'bi-rainbow'
+                },
+                'Desbravadores': {
+                    faixaEtaria: '10 aos 15 anos',
+                    cor: 'success',
+                    icone: 'bi-compass'
+                },
+                'Embaixadores': {
+                    faixaEtaria: '16 aos 22 anos',
+                    cor: 'info',
+                    icone: 'bi-star'
+                }
+            };
+
+            return infoCategorias[categoria] || {
+                faixaEtaria: 'Fora da faixa',
+                cor: 'secondary',
+                icone: 'bi-person'
+            };
+        }
+
+        // ========== ENVIO DO FORMULÁRIO ==========
+        function setupFormSubmit() {
+            document.getElementById('inscricaoForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+
+                if (!fotoPessoaData || !fotoBIFrenteData || !fotoBIVersoData) {
+                    alert('Por favor, capture todas as fotos necessárias');
+                    return;
+                }
+
+                const submitBtn = e.target.querySelector('button[type="submit"]');
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> Processando...';
+
+                try {
+                    const formData = new FormData();
+                    formData.append('nome', document.querySelector('input[name="nome"]').value);
+                    formData.append('telefone', document.querySelector('input[name="telefone"]').value);
+                    formData.append('dataNascimento', document.querySelector('input[name="dataNascimento"]').value);
+                    formData.append('adminId', document.querySelector('input[name="adminId"]').value);
+
+                    formData.append('fotoPessoa', dataURLtoBlob(fotoPessoaData), 'foto-pessoa.jpg');
+                    formData.append('fotoBIFrente', dataURLtoBlob(fotoBIFrenteData), 'bi-frente.jpg');
+                    formData.append('fotoBIVerso', dataURLtoBlob(fotoBIVersoData), 'bi-verso.jpg');
+
+                    const response = await fetch('/api/inscricao', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    const result = await response.json();
+
+                    if (result.success) {
+                        showSuccess(result);
+                    } else {
+                        throw new Error(result.message);
+                    }
+
+                } catch (error) {
+                    showError(error.message);
+                } finally {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="bi bi-check-circle"></i> Finalizar Inscrição';
+                }
+            });
+        }
+
+        function dataURLtoBlob(dataurl) {
+            const arr = dataurl.split(',');
+            const mime = arr[0].match(/:(.*?);/)[1];
+            const bstr = atob(arr[1]);
+            const u8arr = new Uint8Array(bstr.length);
+            for (let i = 0; i < bstr.length; i++) {
+                u8arr[i] = bstr.charCodeAt(i);
+            }
+            return new Blob([u8arr], { type: mime });
+        }
+
+        function showSuccess(result) {
+            document.getElementById('successAlert').classList.remove('d-none');
+            document.getElementById('errorAlert').classList.add('d-none');
+            document.getElementById('successMessage').textContent = result.message;
+
+            if (result.dadosExtraidos) {
+                document.getElementById('resultadosOCR').style.display = 'block';
+                document.getElementById('dadosExtraidos').innerHTML = `
+                    <p><strong>Nome:</strong> ${result.dadosExtraidos.nome || 'Não identificado'}</p>
+                    <p><strong>Nº Documento:</strong> ${result.dadosExtraidos.numeroDocumento || 'Não identificado'}</p>
+                    <p><strong>Data Nasc.:</strong> ${result.dadosExtraidos.dataNascimento || 'Não identificado'}</p>
+                    <p><strong>Categoria:</strong> ${result.categoria}</p>
+                `;
+            }
+
+            resetForm();
+        }
+
+        function showError(message) {
+            document.getElementById('errorMessage').textContent = message;
+            document.getElementById('errorAlert').classList.remove('d-none');
+            document.getElementById('successAlert').classList.add('d-none');
+        }
+
+        function resetForm() {
+            document.getElementById('inscricaoForm').reset();
+            resetCameras();
+        }
+
+        function resetCameras() {
+            fotoPessoaData = null;
+            fotoBIFrenteData = null;
+            fotoBIVersoData = null;
+
+            document.querySelectorAll('.preview-image').forEach(img => img.style.display = 'none');
+            document.querySelectorAll('video').forEach(video => video.style.display = 'block');
+            document.querySelectorAll('.capture-btn').forEach(btn => btn.style.display = 'block');
+
+            document.querySelectorAll('.step-content').forEach((div, index) => {
+                div.style.display = index === 0 ? 'block' : 'none';
+            });
+            currentStep = 1;
+            updateStepIndicator();
+        }
+
+        // ========== INICIALIZAÇÃO ==========
+        function init() {
+            setupCaptureButtons();
+            setupCategoriaListener();
+            setupFormSubmit();
+            initializeCamera(currentStep);
+        }
+
+        // Iniciar quando a página carregar
+        window.addEventListener('load', init);
+
+    </script>
+</body>
+</html>
